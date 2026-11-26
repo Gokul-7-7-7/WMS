@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VULTURE | Enterprise Warehouse Management System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            50: '#f1f5f9',
+                            100: '#e2e8f0',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        },
+                        orange: {
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        .dark .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-navy-950 text-navy-900 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- Toast Notifications (No Alerts Policy) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div id="app" class="flex-grow flex flex-col">
+        <!-- Dynmically managed layout will injection here -->
+    </div>
+
+    <!-- MODAL CONTAINER (Dynamic Modal Render) -->
+    <div id="modal-container" class="fixed inset-0 bg-navy-950/50 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div id="modal-content" class="bg-white dark:bg-navy-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-navy-800 p-6 max-w-lg w-full m-4 transform scale-95 transition-transform duration-300">
+            <!-- Modal Body injected via JS -->
+        </div>
+    </div>
+
+    <script>
+        // Global In-Memory WMS Application State
+        const state = {
+            currentView: 'landing', // landing, user-login, user-register, admin-login, user-dashboard, admin-dashboard, products, inventory, orders, reports, settings
+            history: [], // Tracks user navigation path
+            currentUser: null, // { name: 'Alex Cargo', role: 'user' / 'admin' }
+            theme: 'light',
+            
+            // Rich dummy enterprise dataset
+            products: [
+                { id: 'PROD-1024', name: 'iPhone 15 Pro Max', sku: 'MB-IP15PM-256', category: 'Mobiles', stock: 1420, price: 1199.99, location: 'Aisle 4, Bay B2', minStock: 300, status: 'In Stock' },
+                { id: 'PROD-1025', name: 'MacBook Pro 16" M3 Max', sku: 'LP-MBP16-M3M', category: 'Laptops', stock: 85, price: 3499.00, location: 'Zone C, Platform 1', minStock: 10, status: 'In Stock' },
+                { id: 'PROD-1026', name: 'iPad Air 5th Gen', sku: 'TB-IPAA5-64', category: 'Tablets', stock: 12, price: 599.00, location: 'Aisle 1, Bin F4', minStock: 20, status: 'Low Stock' },
+                { id: 'PROD-1027', name: 'Sony WH-1000XM5', sku: 'HP-SNY-XM5', category: 'Headphones', stock: 0, price: 398.00, location: 'Aisle 2, Bin A9', minStock: 15, status: 'Out of Stock' },
+                { id: 'PROD-1028', name: 'Apple Watch Series 9', sku: 'SW-AW9-45', category: 'SmartWatches', stock: 450, price: 399.00, location: 'Aisle 9, Bay A1', minStock: 50, status: 'In Stock' },
+                { id: 'PROD-1029', name: 'Anker 100W USB-C Charger', sku: 'AC-ANK-100W', category: 'Accessories', stock: 18, price: 45.00, location: 'Aisle 5, Bin D7', minStock: 25, status: 'Low Stock' },
+                { id: 'PROD-1030', name: 'Samsung Galaxy S24 Ultra', sku: 'MB-SGS24U-512', category: 'Mobiles', stock: 1100, price: 1299.99, location: 'Aisle 1, Bin D2', minStock: 100, status: 'In Stock' }
+            ],
+
+            orders: [
+                { id: 'ORD-99810', customer: 'Nexus Logistics Global', date: '2026-06-21', itemsCount: 45, status: 'Dispatched', tracking: 'TRK-NX-88210', priority: 'High' },
+                { id: 'ORD-99809', customer: 'Vanguard Aerospace Inc', date: '2026-06-20', itemsCount: 12, status: 'Processing', tracking: 'TRK-VA-77192', priority: 'Critical' },
+                { id: 'ORD-99808', customer: 'Apex Heavy Hardware Co', date: '2026-06-19', itemsCount: 3, status: 'Delivered', tracking: 'TRK-AH-33019', priority: 'Medium' },
+                { id: 'ORD-99807', customer: 'Stellar Tech Distributors', date: '2026-06-19', itemsCount: 88, status: 'Dispatched', tracking: 'TRK-ST-99102', priority: 'High' },
+                { id: 'ORD-99806', customer: 'EcoFreight Solutions', date: '2026-06-18', itemsCount: 154, status: 'Pending', tracking: 'TBD', priority: 'Low' },
+                { id: 'ORD-99805', customer: 'Nova Grid Electrics', date: '2026-06-17', itemsCount: 22, status: 'Delivered', tracking: 'TRK-NG-44510', priority: 'Medium' }
+            ],
+
+            users: [
+                { id: 'USR-01', name: 'Sarah Jenkins', email: 's.jenkins@vulture.com', username: 'sjenkins', role: 'Operator', phone: '+1 (555) 902-1244', active: true },
+                { id: 'USR-02', name: 'David Miller', email: 'd.miller@vulture.com', username: 'dmiller', role: 'Warehouse Admin', phone: '+1 (555) 301-4455', active: true },
+                { id: 'USR-03', name: 'Rachel Zheng', email: 'r.zheng@vulture.com', username: 'rzheng', role: 'Auditor', phone: '+1 (555) 781-9922', active: true },
+                { id: 'USR-04', name: 'Marcus Brody', email: 'm.brody@vulture.com', username: 'mbrody', role: 'Operator', phone: '+1 (555) 433-2891', active: false }
+            ],
+
+            notifications: [
+                { id: 1, type: 'warning', message: 'Low Stock Alert: Precision Calibrated Laser Scanner (12 units remaining).', time: new Date(Date.now() - 5 * 60000).toLocaleString() },
+                { id: 2, type: 'critical', message: 'Item Out of Stock: Biometric QR Access Controller Node (PROD-1027).', time: new Date(Date.now() - 20 * 60000).toLocaleString() },
+                { id: 3, type: 'success', message: 'Inbound shipment #SH-4592 successfully checked-in to Zone C.', time: new Date(Date.now() - 60 * 60000).toLocaleString() },
+                { id: 4, type: 'info', message: 'System wide backup complete. 4,510 records saved.', time: new Date(Date.now() - 240 * 60000).toLocaleString() }
+            ],
+
+            filters: {
+                productCategory: 'All',
+                productSearch: '',
+                inventorySearch: '',
+                orderSearch: ''
+            }
+        };
+
+        // --- CORE NAVIGATION ROUTER & INITIALIZATION ---
+        function navigate(view) {
+            if (state.currentView === view) return; // Prevent duplicate history pushes
+            state.history.push(state.currentView);
+            state.currentView = view;
+            
+            // Route guards
+            if (['user-dashboard', 'admin-dashboard', 'products', 'inventory', 'orders', 'reports', 'settings'].includes(view) && !state.currentUser) {
+                // If trying to access authenticated views without a user session, default to landing
+                state.currentView = 'landing';
+                showToast('Authentication required to access dashboard.', 'warning');
+            }
+
+            renderApp();
+            
+            // Sync with backend if authenticated and entering a dashboard/data view
+            if (state.currentUser && ['user-dashboard', 'admin-dashboard', 'products', 'inventory', 'orders', 'reports', 'settings'].includes(view)) {
+                syncBackendData().then(() => {
+                    renderApp();
+                    if (view === 'reports' || view === 'admin-dashboard') {
+                        initCharts(view);
+                    }
+                });
+            }
+            
+            // Post-render lifecycle hooks (e.g. initiating charts)
+            if (view === 'reports' || view === 'admin-dashboard') {
+                initCharts(view);
+            }
+            window.scrollTo(0, 0);
+        }
+
+        // Action trigger helper
+        window.routeTo = function(e, view) {
+            if (e) e.preventDefault();
+            navigate(view);
+        };
+
+        // Global Back Navigation
+        window.goBack = function(e) {
+            if (e) e.preventDefault();
+            if (state.history.length > 0) {
+                const previousView = state.history.pop();
+                state.currentView = previousView;
+                
+                // Re-evaluate Route Guards silently
+                if (['user-dashboard', 'admin-dashboard', 'products', 'inventory', 'orders', 'reports', 'settings'].includes(state.currentView) && !state.currentUser) {
+                    state.currentView = 'landing';
+                }
+                
+                renderApp();
+                if (['reports', 'admin-dashboard'].includes(state.currentView)) {
+                    initCharts(state.currentView);
+                }
+                window.scrollTo(0, 0);
+            } else {
+                // Safe fallback if history is empty
+                navigate(state.currentUser ? (state.currentUser.role === 'admin' ? 'admin-dashboard' : 'user-dashboard') : 'landing');
+            }
+        };
+
+        // System notifications popup implementation
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = `glass-panel shadow-xl border-l-4 p-4 rounded-xl flex items-start gap-3 w-80 transform translate-y-2 opacity-0 transition-all duration-300 pointer-events-auto`;
+            
+            let colorClass = 'border-blue-500';
+            let icon = 'fa-info-circle text-blue-500';
+            if (type === 'success') {
+                colorClass = 'border-emerald-500';
+                icon = 'fa-check-circle text-emerald-500';
+            } else if (type === 'warning') {
+                colorClass = 'border-orange-500';
+                icon = 'fa-exclamation-triangle text-orange-500';
+            } else if (type === 'critical') {
+                colorClass = 'border-red-500';
+                icon = 'fa-skull-crossbones text-red-500';
+            }
+
+            const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            toast.classList.add(colorClass);
+            toast.innerHTML = `
+                <div class="text-lg"><i class="fa-solid ${icon}"></i></div>
+                <div class="flex-grow">
+                    <div class="flex justify-between items-start">
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${type.charAt(0).toUpperCase() + type.slice(1)}</p>
+                        <span class="text-[10px] text-slate-400 ml-2 mt-0.5">${timestamp}</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${message}</p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs ml-1">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            // Auto dismiss after 4 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Custom Modal Controller
+        function openModal(title, bodyHTML, onConfirm) {
+            const container = document.getElementById('modal-container');
+            const content = document.getElementById('modal-content');
+            
+            content.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-navy-800 pb-3 mb-4">
+                    <h3 class="text-lg font-bold text-slate-950 dark:text-white">${title}</h3>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i class="fa-solid fa-times text-lg"></i>
+                    </button>
+                </div>
+                <div class="space-y-4 text-slate-600 dark:text-slate-300 text-sm">
+                    ${bodyHTML}
+                </div>
+                <div class="flex justify-end gap-3 mt-6 border-t border-slate-100 dark:border-navy-800 pt-4">
+                    <button onclick="closeModal()" class="px-4 py-2 border border-slate-200 dark:border-navy-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg hover:bg-slate-50 dark:hover:bg-navy-800 transition">Cancel</button>
+                    <button id="modal-confirm-btn" class="px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-xs font-semibold rounded-lg shadow-lg hover:shadow-orange-500/20 transition">Confirm</button>
+                </div>
+            `;
+
+            document.getElementById('modal-confirm-btn').addEventListener('click', async () => {
+                const result = onConfirm();
+                if (result instanceof Promise) {
+                    const success = await result;
+                    if (success) {
+                        closeModal();
+                    }
+                } else if (result) {
+                    closeModal();
+                }
+            });
+
+            container.classList.remove('hidden');
+            setTimeout(() => {
+                container.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 50);
+        }
+
+        function closeModal() {
+            const container = document.getElementById('modal-container');
+            const content = document.getElementById('modal-content');
+            
+            container.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                container.classList.add('hidden');
+            }, 300);
+        }
+
+        // --- ENTERPRISE API CONNECTIVITY ---
+        const API_BASE = 'http://127.0.0.1:8000';
+
+        async function apiFetch(endpoint, options = {}) {
+            const token = localStorage.getItem('vulture_token');
+            const headers = {
+                'Content-Type': 'application/json',
+                ...options.headers
+            };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            try {
+                const res = await fetch(`${API_BASE}${endpoint}`, {
+                    ...options,
+                    headers
+                });
+                if (res.status === 401) {
+                    localStorage.removeItem('vulture_token');
+                    state.currentUser = null;
+                    navigate('landing');
+                    throw new Error("Session unauthorized or expired.");
+                }
+                const resJson = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(resJson.detail || `HTTP Error ${res.status}`);
+                }
+                return resJson;
+            } catch (err) {
+                console.error(`API Error: ${err.message}`);
+                throw err;
+            }
+        }
+
+        async function syncBackendData() {
+            if (!state.currentUser) return;
+            try {
+                const [products, orders, users, notifications] = await Promise.all([
+                    apiFetch('/api/products'),
+                    apiFetch('/api/orders'),
+                    apiFetch('/api/users'),
+                    apiFetch('/api/notifications')
+                ]);
+                state.products = products;
+                state.orders = orders;
+                state.users = users;
+                state.notifications = notifications;
+            } catch (err) {
+                console.error("Failed to sync backend data:", err);
+                showToast("Telemetry sync failed.", "warning");
+            }
+        }
+
+        // --- DATA MUTATORS (Backend REST Operations) ---
+        async function handleAddProduct(event) {
+            event.preventDefault();
+            const form = event.target;
+            const newProd = {
+                id: `PROD-${Math.floor(1000 + Math.random() * 9000)}`,
+                name: form.pName.value,
+                sku: form.pSku.value,
+                category: form.pCategory.value,
+                stock: parseInt(form.pStock.value),
+                price: parseFloat(form.pPrice.value),
+                location: form.pLocation.value,
+                minStock: parseInt(form.pMinStock.value),
+                status: 'In Stock'
+            };
+
+            if (newProd.stock === 0) newProd.status = 'Out of Stock';
+            else if (newProd.stock <= newProd.minStock) newProd.status = 'Low Stock';
+
+            try {
+                await apiFetch('/api/products', {
+                    method: 'POST',
+                    body: JSON.stringify(newProd)
+                });
+                showToast(`Product ${newProd.id} successfully created!`, 'success');
+                await syncBackendData();
+                navigate('products');
+                return true;
+            } catch (err) {
+                showToast(err.message, 'critical');
+                return false;
+            }
+        }
+
+        function handleEditProduct(productId) {
+            const prod = state.products.find(p => p.id === productId);
+            if (!prod) return;
+
+            const formHTML = `
+                <form id="edit-product-form" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Product Name</label>
+                        <input type="text" id="editName" value="${prod.name}" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">SKU</label>
+                            <input type="text" id="editSku" value="${prod.sku}" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Category</label>
+                            <select id="editCategory" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                                <option value="Mobiles" ${prod.category === 'Mobiles' ? 'selected' : ''}>Mobiles</option>
+                                <option value="Laptops" ${prod.category === 'Laptops' ? 'selected' : ''}>Laptops</option>
+                                <option value="Tablets" ${prod.category === 'Tablets' ? 'selected' : ''}>Tablets</option>
+                                <option value="Headphones" ${prod.category === 'Headphones' ? 'selected' : ''}>Headphones</option>
+                                <option value="SmartWatches" ${prod.category === 'SmartWatches' ? 'selected' : ''}>SmartWatches</option>
+                                <option value="Accessories" ${prod.category === 'Accessories' ? 'selected' : ''}>Accessories</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Stock Level</label>
+                            <input type="number" id="editStock" value="${prod.stock}" min="0" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Min Threshold</label>
+                            <input type="number" id="editMinStock" value="${prod.minStock}" min="0" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Price ($)</label>
+                            <input type="number" step="0.01" id="editPrice" value="${prod.price}" min="0" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Warehouse Location</label>
+                        <input type="text" id="editLocation" value="${prod.location}" required class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                </form>
+            `;
+
+            openModal(`Edit Product ${productId}`, formHTML, async () => {
+                const updatedName = document.getElementById('editName').value;
+                const updatedSku = document.getElementById('editSku').value;
+                const updatedCategory = document.getElementById('editCategory').value;
+                const updatedStock = parseInt(document.getElementById('editStock').value);
+                const updatedMinStock = parseInt(document.getElementById('editMinStock').value);
+                const updatedPrice = parseFloat(document.getElementById('editPrice').value);
+                const updatedLocation = document.getElementById('editLocation').value;
+
+                if (!updatedName || !updatedSku || isNaN(updatedStock) || isNaN(updatedPrice)) {
+                    showToast('Please fill out all fields with valid data.', 'warning');
+                    return false;
+                }
+
+                const updatedStatus = updatedStock === 0 ? 'Out of Stock' : (updatedStock <= updatedMinStock ? 'Low Stock' : 'In Stock');
+
+                const updatedProd = {
+                    id: productId,
+                    name: updatedName,
+                    sku: updatedSku,
+                    category: updatedCategory,
+                    stock: updatedStock,
+                    price: updatedPrice,
+                    location: updatedLocation,
+                    minStock: updatedMinStock,
+                    status: updatedStatus
+                };
+
+                try {
+                    await apiFetch(`/api/products/${productId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(updatedProd)
+                    });
+                    showToast(`Product ${productId} successfully updated!`, 'success');
+                    await syncBackendData();
+                    navigate('products');
+                    return true;
+                } catch (err) {
+                    showToast(err.message, 'critical');
+                    return false;
+                }
+            });
+        }
+
+        function handleDeleteProduct(productId) {
+            openModal(
+                'Delete Product Confirmation',
+                `<p class="text-slate-600 dark:text-slate-300 text-sm">Are you absolutely sure you want to permanently delete product <strong class="text-orange-500">${productId}</strong> from your enterprise inventory catalogs? This action is irreversible.</p>`,
+                async () => {
+                    try {
+                        await apiFetch(`/api/products/${productId}`, {
+                            method: 'DELETE'
+                        });
+                        showToast(`Product ${productId} has been removed.`, 'warning');
+                        await syncBackendData();
+                        navigate('products');
+                        return true;
+                    } catch (err) {
+                        showToast(err.message, 'critical');
+                        return false;
+                    }
+                }
+            );
+        }
+
+        async function handleAddUser(event) {
+            event.preventDefault();
+            const form = event.target;
+            const newUser = {
+                name: form.uName.value,
+                email: form.uEmail.value,
+                username: form.uUsername.value,
+                role: form.uRole.value,
+                phone: form.uPhone.value,
+                password: 'password123'
+            };
+            try {
+                const data = await apiFetch('/api/users', {
+                    method: 'POST',
+                    body: JSON.stringify(newUser)
+                });
+                showToast(`Registered WMS Associate: ${data.name}`, 'success');
+                await syncBackendData();
+                navigate('admin-dashboard');
+                return true;
+            } catch (err) {
+                showToast(err.message, 'critical');
+                return false;
+            }
+        }
+
+        async function handleToggleUserStatus(userId) {
+            try {
+                const data = await apiFetch(`/api/users/${userId}/toggle-status`, {
+                    method: 'PUT'
+                });
+                showToast(`User status modified. Active: ${data.active}`, 'info');
+                await syncBackendData();
+                navigate('admin-dashboard');
+            } catch (err) {
+                showToast(err.message, 'critical');
+            }
+        }
+
+        // --- AUTHENTICATION FLOWS ---
+        async function handleUserLogin(event) {
+            event.preventDefault();
+            const username = event.target.username.value;
+            const password = event.target.password.value;
+            
+            try {
+                const data = await apiFetch('/api/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password })
+                });
+                localStorage.setItem('vulture_token', data.access_token);
+                state.currentUser = data.user;
+                showToast(`Welcome back, ${state.currentUser.name}!`, 'success');
+                state.history = [];
+                await syncBackendData();
+                navigate(data.user.role === 'admin' ? 'admin-dashboard' : 'user-dashboard');
+            } catch (err) {
+                showToast(err.message, 'critical');
+            }
+        }
+
+        async function handleUserRegister(event) {
+            event.preventDefault();
+            const fullName = event.target.regName.value;
+            const username = event.target.regUser.value;
+            const email = event.target.regEmail.value;
+            const phone = event.target.regPhone.value;
+            const password = event.target.regPassword.value;
+            const passwordConfirm = event.target.regPasswordConfirm.value;
+
+            if (password !== passwordConfirm) {
+                showToast("Passwords do not match!", "warning");
+                return;
+            }
+
+            try {
+                const data = await apiFetch('/api/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        name: fullName,
+                        username: username,
+                        email: email,
+                        phone: phone,
+                        password: password
+                    })
+                });
+                localStorage.setItem('vulture_token', data.access_token);
+                state.currentUser = data.user;
+                showToast(`Registration successful! Session authorized.`, 'success');
+                state.history = [];
+                await syncBackendData();
+                navigate('user-dashboard');
+            } catch (err) {
+                showToast(err.message, 'critical');
+            }
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            const username = event.target.adminUser.value;
+            const password = event.target.adminPassword.value;
+
+            try {
+                const data = await apiFetch('/api/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password })
+                });
+                if (data.user.role !== 'admin' && data.user.role !== 'Warehouse Admin') {
+                    await apiFetch('/api/auth/logout', { method: 'POST' });
+                    localStorage.removeItem('vulture_token');
+                    throw new Error("Access denied. Admin credentials required.");
+                }
+                localStorage.setItem('vulture_token', data.access_token);
+                state.currentUser = data.user;
+                showToast(`Enterprise Admin Portal unlocked.`, 'success');
+                state.history = [];
+                await syncBackendData();
+                navigate('admin-dashboard');
+            } catch (err) {
+                showToast(err.message, 'critical');
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await apiFetch('/api/auth/logout', { method: 'POST' });
+            } catch (err) {
+                console.error("Logout request failed:", err);
+            }
+            localStorage.removeItem('vulture_token');
+            state.currentUser = null;
+            state.history = [];
+            showToast('You have securely signed out.', 'info');
+            navigate('landing');
+        }
+
+
+        // --- RENDERING VIEWS MECHANISM ---
+        function renderApp() {
+            const app = document.getElementById('app');
+            let content = '';
+
+            // Handle Landing View & Layout Segregation
+            if (['landing', 'user-login', 'user-register', 'admin-login'].includes(state.currentView)) {
+                content = `
+                    ${renderLandingNavbar()}
+                    <main class="flex-grow">
+                        ${renderCoreView()}
+                    </main>
+                    ${renderLandingFooter()}
+                `;
+            } else {
+                // Render Authorized App Dashboard Layout (Shell & Navigation Drawer Sidebar)
+                content = `
+                    <div class="flex min-h-screen bg-slate-50 dark:bg-navy-950">
+                        ${renderSidebar()}
+                        
+                        <!-- Main Content Hub with Glassmorphic Card Accents -->
+                        <div class="flex-grow flex flex-col md:pl-64 min-w-0 transition-all duration-300">
+                            ${renderDashboardHeader()}
+                            
+                            <main class="p-4 md:p-8 flex-grow">
+                                <div class="max-w-7xl mx-auto space-y-6">
+                                    ${renderCoreView()}
+                                </div>
+                            </main>
+                        </div>
+                    </div>
+                `;
+            }
+
+            app.innerHTML = content;
+
+            // Trigger Dark Mode synchronization manually
+            if (state.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        // --- SUB-ELEMENT RENDER DIRECTIVES ---
+        function renderLandingNavbar() {
+            return `
+                <nav class="border-b border-slate-100 dark:border-navy-900 glass-panel sticky top-0 z-40 transition-colors">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex items-center justify-between h-16">
+                            <div class="flex items-center gap-3 cursor-pointer" onclick="routeTo(event, 'landing')">
+                                <div class="w-10 h-10 bg-gradient-to-tr from-orange-500 to-amber-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-orange-500/20">
+                                    <i class="fa-solid fa-boxes-stacked text-xl"></i>
+                                </div>
+                                <span class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-navy-800 to-navy-900 dark:from-white dark:to-slate-200 bg-clip-text text-transparent">VULTURE<span class="text-orange-500">.WMS</span></span>
+                            </div>
+                            
+                            <div class="hidden md:flex items-center gap-8">
+                                <a href="#" onclick="routeTo(event, 'landing')" class="text-slate-600 dark:text-slate-300 hover:text-orange-500 text-sm font-semibold transition">Platform</a>
+                                <a href="#features-anchor" class="text-slate-600 dark:text-slate-300 hover:text-orange-500 text-sm font-semibold transition">Features</a>
+                                <a href="#about-anchor" class="text-slate-600 dark:text-slate-300 hover:text-orange-500 text-sm font-semibold transition">Enterprise</a>
+                            </div>
+
+                            <div class="flex items-center gap-3">
+                                <button onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-navy-900 dark:hover:bg-navy-800 flex items-center justify-center transition">
+                                    <i class="fa-solid ${state.theme === 'light' ? 'fa-moon' : 'fa-sun text-amber-500'}"></i>
+                                </button>
+                                <button onclick="routeTo(event, 'user-login')" class="hidden sm:inline-flex px-4 py-2 border border-slate-200 dark:border-navy-800 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:border-orange-500 dark:hover:border-orange-500 hover:text-orange-500 transition">Portal Access</button>
+                                <button onclick="routeTo(event, 'admin-login')" class="px-4 py-2 bg-gradient-to-r from-navy-800 to-navy-900 hover:from-navy-900 text-white rounded-xl text-sm font-semibold shadow-lg shadow-navy-900/10 dark:from-slate-100 dark:to-slate-200 dark:text-navy-950 hover:shadow-xl transition">Admin Portal</button>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+            `;
+        }
+
+        function renderLandingFooter() {
+            return `
+                <footer class="bg-navy-950 text-slate-400 py-12 border-t border-navy-900">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
+                        <div>
+                            <div class="flex items-center gap-3 mb-4">
+                                <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white">
+                                    <i class="fa-solid fa-boxes-stacked"></i>
+                                </div>
+                                <span class="font-bold text-white text-lg">VULTURE</span>
+                            </div>
+                            <p class="text-xs leading-relaxed text-slate-400">Enterprise class inventory coordination, high-precision supply pathways, and analytical supply-chain orchestration.</p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-white mb-3 text-sm">System Framework</h4>
+                            <ul class="space-y-2 text-xs">
+                                <li><a href="#" class="hover:text-white transition">Product Tracking</a></li>
+                                <li><a href="#" class="hover:text-white transition">Inventory Optimization</a></li>
+                                <li><a href="#" class="hover:text-white transition">Analytics Dashboard</a></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-white mb-3 text-sm">Operator Gateways</h4>
+                            <ul class="space-y-2 text-xs">
+                                <li><a href="#" onclick="routeTo(event, 'user-login')" class="hover:text-white transition">Warehouse Associate Login</a></li>
+                                <li><a href="#" onclick="routeTo(event, 'admin-login')" class="hover:text-white transition">Logistics Director Access</a></li>
+                                <li><a href="#" onclick="routeTo(event, 'user-register')" class="hover:text-white transition">Request Security Credentials</a></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-white mb-3 text-sm">Compliance</h4>
+                            <ul class="space-y-2 text-xs">
+                                <li><a href="#" class="hover:text-white transition">ISO 9001 Logistics Standard</a></li>
+                                <li><a href="#" class="hover:text-white transition">SLA Support Services</a></li>
+                                <li><a href="#" class="hover:text-white transition">Data Protection Directives</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-6 border-t border-navy-900 text-center text-xs">
+                        <p>&copy; 2026 VULTURE WMS Inc. Fully operational frontend simulation. All rights reserved.</p>
+                    </div>
+                </footer>
+            `;
+        }
+
+        function renderSidebar() {
+            const current = state.currentView;
+            const isAdmin = state.currentUser?.role === 'admin';
+            
+            // Dynamically render sidebar tabs based on authorization level
+            let links = [];
+            if (isAdmin) {
+                links = [
+                    { label: 'Dashboard', icon: 'fa-gauge-high', view: 'admin-dashboard' },
+                    { label: 'Products', icon: 'fa-cubes', view: 'products' },
+                    { label: 'Inventory', icon: 'fa-warehouse', view: 'inventory' },
+                    { label: 'Orders', icon: 'fa-truck-ramp-box', view: 'orders' },
+                    { label: 'Reports & Analytics', icon: 'fa-chart-pie', view: 'reports' },
+                    { label: 'Settings', icon: 'fa-sliders', view: 'settings' }
+                ];
+            } else {
+                links = [
+                    { label: 'Dashboard', icon: 'fa-gauge-high', view: 'user-dashboard' },
+                    { label: 'Products', icon: 'fa-cubes', view: 'products' },
+                    { label: 'Inventory', icon: 'fa-warehouse', view: 'inventory' },
+                    { label: 'Orders', icon: 'fa-truck-ramp-box', view: 'orders' },
+                    { label: 'Reports', icon: 'fa-chart-pie', view: 'reports' },
+                    { label: 'Settings', icon: 'fa-sliders', view: 'settings' }
+                ];
+            }
+
+            return `
+                <!-- Mobile Drawer Header -->
+                <div class="md:hidden fixed top-0 left-0 right-0 h-16 bg-white dark:bg-navy-900 border-b border-slate-100 dark:border-navy-800 flex items-center justify-between px-4 z-40">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white text-sm">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </div>
+                        <span class="font-bold text-sm tracking-tight dark:text-white">VULTURE</span>
+                    </div>
+                    <button onclick="toggleMobileSidebar()" class="w-10 h-10 rounded-lg flex items-center justify-center border border-slate-200 dark:border-navy-800">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                </div>
+
+                <!-- Main Sidebar Drawer Container -->
+                <aside id="sidebar-drawer" class="fixed inset-y-0 left-0 w-64 bg-navy-900 text-slate-300 z-50 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 border-r border-navy-800">
+                    <div class="h-16 flex items-center justify-between px-6 border-b border-navy-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 bg-gradient-to-tr from-orange-500 to-amber-500 rounded-lg flex items-center justify-center text-white">
+                                <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                            </div>
+                            <span class="font-extrabold text-white text-md">VULTURE<span class="text-orange-500">.WMS</span></span>
+                        </div>
+                        <button onclick="toggleMobileSidebar()" class="md:hidden text-slate-400 hover:text-white">
+                            <i class="fa-solid fa-times text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- User Meta Card in Sidebar -->
+                    <div class="p-4 mx-4 mt-6 mb-2 rounded-xl bg-navy-800/40 border border-navy-800 flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center border border-orange-500/30">
+                            <i class="fa-solid ${isAdmin ? 'fa-user-gear' : 'fa-user'} text-orange-500 text-lg"></i>
+                        </div>
+                        <div class="min-w-0 flex-grow">
+                            <p class="font-bold text-xs text-white truncate">${state.currentUser?.name}</p>
+                            <p class="text-[10px] text-slate-400 uppercase tracking-widest">${state.currentUser?.role} Mode</p>
+                        </div>
+                    </div>
+
+                    <!-- Navigation Links -->
+                    <nav class="flex-grow px-4 py-4 space-y-1 overflow-y-auto">
+                        ${links.map(link => {
+                            const active = current === link.view;
+                            return `
+                                <a href="#" onclick="routeTo(event, '${link.view}')" class="flex items-center gap-3.5 px-4 py-3 rounded-lg text-sm font-semibold transition ${active ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20' : 'text-slate-400 hover:bg-navy-800 hover:text-white'}">
+                                    <i class="fa-solid ${link.icon} text-lg ${active ? 'text-white' : 'text-slate-400 group-hover:text-white'}"></i>
+                                    <span>${link.label}</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </nav>
+                </aside>
+            `;
+        }
+
+        function renderDashboardHeader() {
+            const titleMap = {
+                'user-dashboard': 'Operator Command Center',
+                'admin-dashboard': 'Logistics Director Core Control',
+                'products': 'Product Management System',
+                'inventory': 'WMS Inventory Register',
+                'orders': 'Warehouse Shipping Desk',
+                'reports': 'WMS Analytics & Performance',
+                'settings': 'Platform & Security Parameters'
+            };
+
+            const isMainDashboard = ['user-dashboard', 'admin-dashboard'].includes(state.currentView);
+
+            return `
+                <header class="h-16 border-b border-slate-100 dark:border-navy-900 glass-panel sticky top-0 z-30 flex items-center justify-between px-4 md:px-8 mt-16 md:mt-0">
+                    <div class="flex items-center">
+                        ${!isMainDashboard ? `<button onclick="goBack(event)" class="mr-3 md:mr-4 w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-navy-900 dark:hover:bg-navy-800 flex items-center justify-center transition text-slate-600 dark:text-slate-300"><i class="fa-solid fa-arrow-left"></i></button>` : ''}
+                        <h2 class="text-base md:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">${titleMap[state.currentView] || 'Control Node'}</h2>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <!-- Theme switch -->
+                        <button onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-navy-900 dark:hover:bg-navy-800 flex items-center justify-center transition">
+                            <i class="fa-solid ${state.theme === 'light' ? 'fa-moon' : 'fa-sun text-amber-500'}"></i>
+                        </button>
+
+                        <!-- Alerts Bell -->
+                        <div class="relative group">
+                            <button class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-navy-900 dark:hover:bg-navy-800 flex items-center justify-center transition">
+                                <span class="absolute top-2 right-2 w-2 h-2 bg-orange-500 rounded-full animate-ping"></span>
+                                <span class="absolute top-2 right-2 w-2 h-2 bg-orange-500 rounded-full"></span>
+                                <i class="fa-solid fa-bell text-slate-600 dark:text-slate-300"></i>
+                            </button>
+                            <!-- Notification Panel Hover Dropdown -->
+                            <div class="absolute right-0 mt-2 w-80 glass-panel border border-slate-100 dark:border-navy-800 rounded-2xl shadow-xl p-4 hidden group-hover:block z-50">
+                                <div class="flex items-center justify-between border-b border-slate-100 dark:border-navy-800 pb-2 mb-2">
+                                    <h4 class="font-bold text-xs">Recent Telemetry Alerts</h4>
+                                    <span class="bg-orange-500/10 text-orange-500 px-2 py-0.5 rounded-full text-[10px] font-semibold">${state.notifications.length} Alerts</span>
+                                </div>
+                                <div class="space-y-3 max-h-60 overflow-y-auto">
+                                    ${state.notifications.map(n => `
+                                        <div class="p-2 bg-slate-100/50 dark:bg-navy-900/50 border border-slate-100 dark:border-navy-850 rounded-lg">
+                                            <p class="text-xs text-slate-700 dark:text-slate-300 leading-snug">${n.message}</p>
+                                            <span class="text-[9px] text-slate-400 block mt-1">${n.time}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Profile Card with Logout Dropdown -->
+                        <div class="relative group cursor-pointer">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-navy-900 dark:hover:bg-navy-800 flex items-center justify-center text-sm font-bold border border-slate-100 dark:border-navy-800 transition">
+                                    ${state.currentUser?.name.split(' ').map(n=>n[0]).join('')}
+                                </div>
+                            </div>
+                            <!-- Profile Hover Dropdown -->
+                            <div class="absolute right-0 mt-2 w-48 glass-panel border border-slate-100 dark:border-navy-800 rounded-2xl shadow-xl p-2 hidden group-hover:block z-50">
+                                <div class="px-3 py-2 border-b border-slate-100 dark:border-navy-800 mb-2">
+                                    <p class="text-xs font-bold text-slate-800 dark:text-white truncate">${state.currentUser?.name}</p>
+                                    <p class="text-[10px] text-slate-500 capitalize">${state.currentUser?.role}</p>
+                                </div>
+                                <button onclick="handleLogout()" class="w-full text-left px-3 py-2 text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition flex items-center gap-2">
+                                    <i class="fa-solid fa-power-off"></i> Log Out
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+            `;
+        }
+
+        // --- CORE VIEW TEMPLATES ---
+        function renderCoreView() {
+            switch(state.currentView) {
+                case 'landing':
+                    return renderLandingView();
+                case 'user-login':
+                    return renderUserLoginView();
+                case 'user-register':
+                    return renderUserRegisterView();
+                case 'admin-login':
+                    return renderAdminLoginView();
+                case 'user-dashboard':
+                    return renderUserDashboardView();
+                case 'admin-dashboard':
+                    return renderAdminDashboardView();
+                case 'products':
+                    return renderProductManagementView();
+                case 'inventory':
+                    return renderInventoryManagementView();
+                case 'orders':
+                    return renderOrdersView();
+                case 'reports':
+                    return renderReportsView();
+                case 'settings':
+                    return renderSettingsView();
+                default:
+                    return `<div>Unresolved view state. Please return to landing.</div>`;
+            }
+        }
+
+        // 1. Landing Page Template
+        function renderLandingView() {
+            return `
+                <!-- Hero Section with Warehouse Graphic Illustration -->
+                <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                    <div class="space-y-6">
+                        <div class="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 text-orange-500 px-3.5 py-1.5 rounded-full text-xs font-semibold">
+                            <span class="w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping"></span>
+                            <span>Logistics Cloud Suite v4.0</span>
+                        </div>
+                        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+                            Smart Logistics<br/>
+                            <span class="bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">Enterprise Control</span>
+                        </h1>
+                        <p class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
+                            VULTURE coordinate complex cargo routing, track active storage footprints, manage SKU inventories, and orchestrate freight dispatches inside a modern dashboard framework.
+                        </p>
+                        <div class="flex flex-wrap gap-4 pt-2">
+                            <button onclick="routeTo(event, 'user-login')" class="px-6 py-3.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/20 transition-all transform hover:-translate-y-0.5">
+                                Launch Operator Deck
+                            </button>
+                            <button onclick="routeTo(event, 'admin-login')" class="px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-navy-950 dark:hover:bg-slate-200 font-bold rounded-xl shadow-lg transition-all transform hover:-translate-y-0.5">
+                                Executive Admin Gate
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Advanced SVG Warehouse Illustration representation -->
+                    <div class="relative flex justify-center">
+                        <div class="absolute inset-0 bg-gradient-to-tr from-orange-500/10 to-amber-500/10 rounded-full blur-3xl -z-10"></div>
+                        <svg class="w-full max-w-lg h-auto" viewBox="0 0 500 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="20" y="80" width="460" height="280" rx="20" fill="#1e293b" />
+                            <rect x="30" y="90" width="440" height="260" rx="12" fill="#0f172a" />
+                            <!-- Warehouse racks graphic -->
+                            <rect x="50" y="120" width="110" height="180" rx="4" fill="#334155" />
+                            <rect x="195" y="120" width="110" height="180" rx="4" fill="#334155" />
+                            <rect x="340" y="120" width="110" height="180" rx="4" fill="#334155" />
+                            
+                            <!-- Racks details (Shelves) -->
+                            <line x1="50" y1="180" x2="160" y2="180" stroke="#475569" stroke-width="3"/>
+                            <line x1="50" y1="240" x2="160" y2="240" stroke="#475569" stroke-width="3"/>
+                            <line x1="195" y1="180" x2="305" y2="180" stroke="#475569" stroke-width="3"/>
+                            <line x1="195" y1="240" x2="305" y2="240" stroke="#475569" stroke-width="3"/>
+                            <line x1="340" y1="180" x2="450" y2="180" stroke="#475569" stroke-width="3"/>
+                            <line x1="340" y1="240" x2="450" y2="240" stroke="#475569" stroke-width="3"/>
+
+                            <!-- Cargo boxes inside SVGs -->
+                            <rect x="60" y="140" width="40" height="30" rx="3" fill="#f97316" opacity="0.9" />
+                            <rect x="110" y="145" width="40" height="25" rx="3" fill="#fbbf24" opacity="0.8" />
+                            <rect x="70" y="200" width="70" height="30" rx="3" fill="#38bdf8" opacity="0.7" />
+                            <rect x="210" y="140" width="80" height="30" rx="3" fill="#34d399" opacity="0.8" />
+                            <rect x="215" y="205" width="45" height="25" rx="3" fill="#f97316" opacity="0.9" />
+                            <rect x="360" y="130" width="60" height="40" rx="3" fill="#fbbf24" opacity="0.9" />
+                            <rect x="350" y="195" width="40" height="35" rx="3" fill="#a78bfa" opacity="0.8" />
+                            
+                            <!-- Automated guided vehicle simulation path -->
+                            <path d="M50 325H450" stroke="#f97316" stroke-width="2" stroke-dasharray="8 6"/>
+                            <!-- Pallet Jack outline -->
+                            <rect x="220" y="300" width="60" height="35" rx="4" fill="#fbbf24"/>
+                            <circle cx="235" cy="335" r="7" fill="#475569" />
+                            <circle cx="265" cy="335" r="7" fill="#475569" />
+                            <rect x="240" y="280" width="20" height="20" rx="2" fill="#f97316" />
+                        </svg>
+                    </div>
+                </section>
+
+                <!-- Features Grid Section -->
+                <section id="features-anchor" class="bg-white dark:bg-navy-900 border-y border-slate-100 dark:border-navy-800 py-20 transition-colors">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 mb-16">
+                        <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white">Precision-Engineered WMS Utilities</h2>
+                        <p class="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">Everything logistics team needs to track flow rates, secure inventories, manage high turnover rates, and run predictive analytics.</p>
+                    </div>
+
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="p-6 bg-slate-50 dark:bg-navy-950 border border-slate-100 dark:border-navy-800 rounded-2xl space-y-4 transition-all hover:shadow-xl group">
+                            <div class="w-12 h-12 bg-orange-500/10 text-orange-500 rounded-xl flex items-center justify-center text-xl font-bold group-hover:bg-orange-500 group-hover:text-white transition">
+                                <i class="fa-solid fa-barcode"></i>
+                            </div>
+                            <h3 class="font-extrabold text-slate-950 dark:text-white text-base">Instant SKU Synchronization</h3>
+                            <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">Instantly access specific layout grids and search catalogs globally to evaluate product counts, prices, and aisle positions.</p>
+                        </div>
+                        <div class="p-6 bg-slate-50 dark:bg-navy-950 border border-slate-100 dark:border-navy-800 rounded-2xl space-y-4 transition-all hover:shadow-xl group">
+                            <div class="w-12 h-12 bg-orange-500/10 text-orange-500 rounded-xl flex items-center justify-center text-xl font-bold group-hover:bg-orange-500 group-hover:text-white transition">
+                                <i class="fa-solid fa-chart-line"></i>
+                            </div>
+                            <h3 class="font-extrabold text-slate-950 dark:text-white text-base">Live Analytics Core</h3>
+                            <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">Visualize inventory turnover rate, evaluate inbound vs outbound pipelines, and prevent operational bottlenecks immediately.</p>
+                        </div>
+                        <div class="p-6 bg-slate-50 dark:bg-navy-950 border border-slate-100 dark:border-navy-800 rounded-2xl space-y-4 transition-all hover:shadow-xl group">
+                            <div class="w-12 h-12 bg-orange-500/10 text-orange-500 rounded-xl flex items-center justify-center text-xl font-bold group-hover:bg-orange-500 group-hover:text-white transition">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <h3 class="font-extrabold text-slate-950 dark:text-white text-base">Secure Identity Gates</h3>
+                            <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">Dedicated interfaces for standard warehouse floor operators and executive directors to guarantee role privilege isolation.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- About System Section -->
+                <section id="about-anchor" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                    <div>
+                        <img src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80" alt="Modern Logistics Hub" class="rounded-2xl shadow-2xl border border-slate-100 dark:border-navy-800 w-full object-cover h-80" />
+                    </div>
+                    <div class="space-y-6">
+                        <h2 class="text-3xl font-extrabold tracking-tight leading-snug">Designed for Heavy Enterprise Workflows</h2>
+                        <p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm leading-relaxed">
+                            VULTURE serves as the central command node for complex operations. Whether tracking volatile chemicals requiring cold storage thresholds, managing bulk mechanical manufacturing parts, or organizing automated consumer fulfillment grids, our framework adapts instantly.
+                        </p>
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-6 h-6 bg-orange-500/10 text-orange-500 rounded-full flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                                <span class="font-bold text-xs">Aisle-level spatial mapping coordinate engines</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-6 h-6 bg-orange-500/10 text-orange-500 rounded-full flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                                <span class="font-bold text-xs">Automatic low stock flagging protocols</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-6 h-6 bg-orange-500/10 text-orange-500 rounded-full flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                                <span class="font-bold text-xs">Direct integration with critical freight pipelines</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            `;
+        }
+
+        // 2. User Authentication: Login
+        function renderUserLoginView() {
+            return `
+                <div class="max-w-md mx-auto my-16 px-4">
+                    <button onclick="goBack(event)" class="mb-4 text-xs font-bold text-slate-500 hover:text-orange-500 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i> Go Back
+                    </button>
+                    <div class="glass-panel p-8 rounded-2xl shadow-xl border border-slate-150 dark:border-navy-900 space-y-6">
+                        <div class="text-center space-y-2">
+                            <div class="w-12 h-12 bg-orange-500 rounded-xl flex items-center justify-center text-white text-xl mx-auto shadow-lg shadow-orange-500/15">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                            </div>
+                            <h2 class="text-xl font-extrabold tracking-tight">Associate Log In</h2>
+                            <p class="text-xs text-slate-400 dark:text-slate-400">Standard Warehouse Operator Access</p>
+                        </div>
+
+                        <form onsubmit="handleUserLogin(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Username or Corporate Email</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                        <i class="fa-solid fa-envelope text-xs"></i>
+                                    </span>
+                                    <input type="text" name="username" required placeholder="name@vulture.com" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs font-medium focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400">Secure Access Key</label>
+                                    <a href="#" onclick="showToast('Credential resets must be authorized by your Site Administrator.', 'info')" class="text-xs text-orange-500 font-semibold hover:underline">Forgot?</a>
+                                </div>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                        <i class="fa-solid fa-lock text-xs"></i>
+                                    </span>
+                                    <input type="password" name="password" required placeholder="••••••••••••" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs font-medium focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" id="remember" class="accent-orange-500 rounded border-slate-300">
+                                <label for="remember" class="text-xs text-slate-500 dark:text-slate-400">Remember node on this computer</label>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold rounded-xl text-xs shadow-lg shadow-orange-500/10 transition-all">
+                                Authenticate Profile
+                            </button>
+                        </form>
+
+                        <div class="text-center text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-navy-850">
+                            Need credentials? <a href="#" onclick="routeTo(event, 'user-register')" class="text-orange-500 font-bold hover:underline">Register</a>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 3. User Authentication: Registration
+        function renderUserRegisterView() {
+            return `
+                <div class="max-w-lg mx-auto my-12 px-4">
+                    <button onclick="goBack(event)" class="mb-4 text-xs font-bold text-slate-500 hover:text-orange-500 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i> Go Back
+                    </button>
+                    <div class="glass-panel p-8 rounded-2xl shadow-xl border border-slate-150 dark:border-navy-900 space-y-6">
+                        <div class="text-center space-y-2">
+                            <h2 class="text-xl font-extrabold tracking-tight">Operator Registration</h2>
+                            <p class="text-xs text-slate-400">Create your operator account credentials</p>
+                        </div>
+
+                        <form onsubmit="handleUserRegister(event)" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Full Name</label>
+                                    <input type="text" name="regName" required placeholder="Alex Miller" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Preferred Username</label>
+                                    <input type="text" name="regUser" required placeholder="amiller" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Corporate Email</label>
+                                    <input type="email" name="regEmail" required placeholder="a.miller@vulture.com" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Direct Phone Line</label>
+                                    <input type="tel" name="regPhone" placeholder="+1 (555) 000-0000" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Choose Password</label>
+                                    <input type="password" name="regPassword" required placeholder="••••••••" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Re-enter Password</label>
+                                    <input type="password" name="regPasswordConfirm" required placeholder="••••••••" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div class="flex items-start gap-2 pt-1">
+                                <input type="checkbox" required id="terms" class="accent-orange-500 mt-0.5">
+                                <label for="terms" class="text-[11px] text-slate-500 leading-normal">I acknowledge that all telemetry, storage moves, and actions performed within this system are monitored for safety and chain of custody tracking.</label>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 text-white font-bold rounded-xl text-xs shadow-lg shadow-orange-500/10 transition-all">
+                                Register
+                            </button>
+                        </form>
+
+                        <div class="text-center text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-navy-850">
+                            Already registered? <a href="#" onclick="routeTo(event, 'user-login')" class="text-orange-500 font-bold hover:underline">Log in here</a>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 4. Admin Authentication
+        function renderAdminLoginView() {
+            return `
+                <div class="max-w-md mx-auto my-16 px-4">
+                    <button onclick="goBack(event)" class="mb-4 text-xs font-bold text-slate-500 hover:text-orange-500 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i> Go Back
+                    </button>
+                    <div class="glass-panel p-8 rounded-2xl shadow-xl border border-l-4 border-orange-500 dark:border-navy-900 space-y-6">
+                        <div class="text-center space-y-2">
+                            <div class="w-12 h-12 bg-navy-900 text-orange-500 rounded-xl flex items-center justify-center text-xl mx-auto shadow-lg">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <h2 class="text-xl font-extrabold tracking-tight text-navy-900 dark:text-white">Admin Secure Core</h2>
+                            <p class="text-xs text-slate-400">Logistics Director Portal Entry</p>
+                        </div>
+
+                        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Admin Username</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                        <i class="fa-solid fa-fingerprint text-xs"></i>
+                                    </span>
+                                    <input type="text" name="adminUser" required placeholder="director" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs font-medium focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Admin Key</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                        <i class="fa-solid fa-key text-xs"></i>
+                                    </span>
+                                    <input type="password" name="adminPassword" required placeholder="••••••••••••" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-xl text-xs font-medium focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-navy-950 text-white font-bold rounded-xl text-xs shadow-lg hover:bg-slate-900 transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-unlock-keyhole"></i>
+                                <span>Unlock Executive Portal</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 5. User Dashboard Template
+        function renderUserDashboardView() {
+            const inStock = state.products.filter(p => p.status === 'In Stock').length;
+            const lowStock = state.products.filter(p => p.status === 'Low Stock').length;
+            const outOfStock = state.products.filter(p => p.status === 'Out of Stock').length;
+
+            return `
+                <!-- Welcome operator banner -->
+                <div class="p-6 md:p-8 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div class="space-y-1">
+                        <h2 class="text-xl md:text-2xl font-black">Welcome back, ${state.currentUser?.name}!</h2>
+                        <p class="text-xs text-orange-100 font-medium">Standard Aisle Access Granted • Site Alpha Main Terminal</p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold">
+                        <i class="fa-solid fa-clock"></i>
+                        <span>Shift Started: Just now</span>
+                    </div>
+                </div>
+
+                <!-- Live Status Counts -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Total SKUs</p>
+                            <p class="text-2xl font-black">${state.products.length}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">In Stock</p>
+                            <p class="text-2xl font-black text-emerald-500">${inStock}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Low Stock Warning</p>
+                            <p class="text-2xl font-black text-amber-500">${lowStock}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Depleted (Out)</p>
+                            <p class="text-2xl font-black text-red-500">${outOfStock}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Layout Split -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Recent active Orders -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-sm tracking-tight">Assigned Order Dispatch Queue</h3>
+                            <button onclick="routeTo(null, 'orders')" class="text-xs text-orange-500 font-bold hover:underline">View Dispatch Desk <i class="fa-solid fa-arrow-right text-[10px]"></i></button>
+                        </div>
+                        <div class="glass-panel rounded-2xl border border-slate-100 dark:border-navy-850 overflow-hidden">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-navy-900 text-slate-500 font-bold border-b border-slate-100 dark:border-navy-850">
+                                        <th class="p-4">Order ID</th>
+                                        <th class="p-4">Customer Base</th>
+                                        <th class="p-4">Priority</th>
+                                        <th class="p-4">Shipping Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-navy-850">
+                                    ${state.orders.slice(0, 4).map(o => {
+                                        let priorityColor = 'bg-slate-100 text-slate-700';
+                                        if (o.priority === 'Critical') priorityColor = 'bg-red-500/10 text-red-500';
+                                        else if (o.priority === 'High') priorityColor = 'bg-orange-500/10 text-orange-500';
+
+                                        let statusColor = 'bg-yellow-500/10 text-yellow-500';
+                                        if (o.status === 'Delivered') statusColor = 'bg-emerald-500/10 text-emerald-500';
+                                        else if (o.status === 'Dispatched') statusColor = 'bg-blue-500/10 text-blue-500';
+
+                                        return `
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                                                <td class="p-4 font-bold text-orange-500">${o.id}</td>
+                                                <td class="p-4 font-semibold">${o.customer}</td>
+                                                <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${priorityColor}">${o.priority}</span></td>
+                                                <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColor}">${o.status}</span></td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Side Notifications/Alert Telemetry Panel -->
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-sm tracking-tight">Active Warning Alerts</h3>
+                        <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                            ${state.notifications.map(n => {
+                                let badgeColor = 'bg-blue-500/10 text-blue-500';
+                                if (n.type === 'critical') badgeColor = 'bg-red-500/10 text-red-500';
+                                else if (n.type === 'warning') badgeColor = 'bg-orange-500/10 text-orange-500';
+
+                                return `
+                                    <div class="flex gap-3 pb-3 border-b border-slate-100 dark:border-navy-850 last:border-0 last:pb-0">
+                                        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${badgeColor} text-xs">
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs text-slate-700 dark:text-slate-300 font-medium leading-relaxed">${n.message}</p>
+                                            <span class="text-[9px] text-slate-400 block mt-1">${n.time}</span>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 6. Admin Dashboard Template
+        function renderAdminDashboardView() {
+            const inStock = state.products.filter(p => p.status === 'In Stock').length;
+            const lowStock = state.products.filter(p => p.status === 'Low Stock').length;
+            const outOfStock = state.products.filter(p => p.status === 'Out of Stock').length;
+            const totalInventoryVal = state.products.reduce((acc, p) => acc + (p.stock * p.price), 0);
+
+            return `
+                <!-- Admin High Level Stats Overview -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total SKUs</p>
+                            <p class="text-xl font-black">${state.products.length}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-truck"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Orders Filed</p>
+                            <p class="text-xl font-black">${state.orders.length}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4 animate-pulse">
+                        <div class="w-11 h-11 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Low/No Stock</p>
+                            <p class="text-xl font-black text-red-500">${lowStock + outOfStock}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">WMS Associates</p>
+                            <p class="text-xl font-black">${state.users.length}</p>
+                        </div>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-dollar-sign"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Holding Value</p>
+                            <p class="text-xl font-black text-indigo-500">$${totalInventoryVal.toLocaleString('en-US', {maximumFractionDigits: 0})}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Split layout: Charts + Active Tables -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-6">
+                        <!-- Chart section -->
+                        <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm tracking-tight">Active Warehouse Flowrate Telemetry</h3>
+                                <span class="text-xs text-emerald-500 font-bold"><i class="fa-solid fa-arrow-trend-up"></i> +12% Efficiency Boost</span>
+                            </div>
+                            <div class="h-64">
+                                <canvas id="admin-telemetry-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Orders table -->
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm tracking-tight">Recent System Transactions</h3>
+                                <button onclick="routeTo(null, 'orders')" class="text-xs text-orange-500 font-bold hover:underline">Manage Shipment Desk <i class="fa-solid fa-arrow-right"></i></button>
+                            </div>
+                            <div class="glass-panel rounded-2xl border border-slate-100 dark:border-navy-850 overflow-hidden">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 dark:bg-navy-900 text-slate-500 font-bold border-b border-slate-100 dark:border-navy-850">
+                                            <th class="p-4">Order ID</th>
+                                            <th class="p-4">Customer</th>
+                                            <th class="p-4">Freight Date</th>
+                                            <th class="p-4">Items Count</th>
+                                            <th class="p-4">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 dark:divide-navy-850">
+                                        ${state.orders.slice(0, 3).map(o => `
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                                                <td class="p-4 font-bold text-orange-500">${o.id}</td>
+                                                <td class="p-4 font-semibold">${o.customer}</td>
+                                                <td class="p-4">${o.date}</td>
+                                                <td class="p-4 font-bold">${o.itemsCount}</td>
+                                                <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-500">${o.status}</span></td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Quick Operations & Associate Registry -->
+                    <div class="space-y-6">
+                        <!-- User management block -->
+                        <div class="space-y-3">
+                            <h3 class="font-bold text-sm tracking-tight">Enterprise Users Access Registry</h3>
+                            <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                                <form onsubmit="handleAddUser(event)" class="space-y-2.5">
+                                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Quick Register User</p>
+                                    <input type="text" name="uName" required placeholder="User's Full Name" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="text" name="uUsername" required placeholder="username" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                        <select name="uRole" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                            <option value="Operator">Operator</option>
+                                            <option value="Auditor">Auditor</option>
+                                            <option value="Warehouse Admin">Warehouse Admin</option>
+                                        </select>
+                                    </div>
+                                    <input type="email" name="uEmail" required placeholder="Email Address" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                    <input type="tel" name="uPhone" required placeholder="Phone Number" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                    <button type="submit" class="w-full py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg text-xs transition">Register Associate</button>
+                                </form>
+
+                                <div class="border-t border-slate-100 dark:border-navy-850 pt-4 space-y-3">
+                                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Registered Personnel</p>
+                                    <div class="space-y-3 max-h-48 overflow-y-auto pr-1">
+                                        ${state.users.map(u => `
+                                            <div class="flex items-center justify-between text-xs">
+                                                <div>
+                                                    <p class="font-bold">${u.name}</p>
+                                                    <p class="text-[10px] text-slate-400">${u.role} • ${u.username}</p>
+                                                </div>
+                                                <button onclick="handleToggleUserStatus('${u.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${u.active ? 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20' : 'bg-red-500/10 text-red-500 hover:bg-red-500/20'}">
+                                                    ${u.active ? 'Active' : 'Locked'}
+                                                </button>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 7. Product Management Page Template (Includes complete Client-Side Live CRUD Setup!)
+        function renderProductManagementView() {
+            // Apply category filters & client searching states
+            let filteredProducts = state.products;
+            if (state.filters.productCategory !== 'All') {
+                filteredProducts = filteredProducts.filter(p => p.category === state.filters.productCategory);
+            }
+            if (state.filters.productSearch.trim() !== '') {
+                const s = state.filters.productSearch.toLowerCase();
+                filteredProducts = filteredProducts.filter(p => p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s) || p.id.toLowerCase().includes(s));
+            }
+
+            const categories = ['All', 'Mobiles', 'Laptops', 'Tablets', 'Headphones', 'SmartWatches', 'Accessories'];
+
+            return `
+                <!-- Category Filter Toolbar & Actions -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <!-- Categories selectors -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${categories.map(c => {
+                            const isAct = state.filters.productCategory === c;
+                            return `
+                                <button onclick="setProductCategoryFilter('${c}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${isAct ? 'bg-orange-500 text-white' : 'bg-white dark:bg-navy-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-navy-850'}">
+                                    ${c}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Actions Panel -->
+                    <div class="flex items-center gap-3">
+                        <div class="relative max-w-xs flex-grow">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="prodSearchInput" oninput="setProductSearch(this.value)" value="${state.filters.productSearch}" placeholder="Search SKU, name..." class="w-full pl-8 pr-4 py-1.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                        </div>
+                        <button onclick="triggerAddProductModal()" class="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-lg shadow-lg shadow-orange-500/10 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Add Product
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Products Catalog Representation (Table View + Cards hybrid grid) -->
+                <div class="glass-panel rounded-2xl border border-slate-100 dark:border-navy-850 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-navy-900 text-slate-500 font-bold border-b border-slate-100 dark:border-navy-850">
+                                    <th class="p-4">SKU Code</th>
+                                    <th class="p-4">Catalog Name</th>
+                                    <th class="p-4">Category</th>
+                                    <th class="p-4">Location Grid</th>
+                                    <th class="p-4">Price</th>
+                                    <th class="p-4 text-center">In-Stock Count</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Actions Panel</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-navy-850">
+                                ${filteredProducts.length === 0 ? `
+                                    <tr>
+                                        <td colspan="8" class="p-8 text-center text-slate-400 font-semibold">No warehouse catalog matched current parameters.</td>
+                                    </tr>
+                                ` : filteredProducts.map(p => {
+                                    let badgeColor = 'bg-emerald-500/10 text-emerald-500';
+                                    if (p.status === 'Low Stock') badgeColor = 'bg-amber-500/10 text-amber-500';
+                                    else if (p.status === 'Out of Stock') badgeColor = 'bg-red-500/10 text-red-500';
+
+                                    return `
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                                            <td class="p-4 font-black text-slate-900 dark:text-white">${p.id}</td>
+                                            <td class="p-4">
+                                                <div>
+                                                    <p class="font-extrabold text-slate-900 dark:text-white leading-normal">${p.name}</p>
+                                                    <p class="text-[10px] text-slate-400">${p.sku}</p>
+                                                </div>
+                                            </td>
+                                            <td class="p-4 font-semibold text-slate-500 dark:text-slate-400">${p.category}</td>
+                                            <td class="p-4 font-bold text-indigo-500">${p.location}</td>
+                                            <td class="p-4 font-bold">$${p.price.toFixed(2)}</td>
+                                            <td class="p-4 text-center font-bold text-slate-900 dark:text-white">${p.stock.toLocaleString()}</td>
+                                            <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}">${p.status}</span></td>
+                                            <td class="p-4 text-right">
+                                                <div class="flex items-center justify-end gap-1.5">
+                                                    <button onclick="handleEditProduct('${p.id}')" class="w-7 h-7 bg-slate-100 hover:bg-orange-500 hover:text-white dark:bg-navy-900 dark:hover:bg-orange-500 rounded flex items-center justify-center transition">
+                                                        <i class="fa-solid fa-pen-to-square text-[10px]"></i>
+                                                    </button>
+                                                    <button onclick="handleDeleteProduct('${p.id}')" class="w-7 h-7 bg-slate-100 hover:bg-red-600 hover:text-white dark:bg-navy-900 dark:hover:bg-red-600 rounded flex items-center justify-center transition">
+                                                        <i class="fa-solid fa-trash text-[10px]"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Live filtration helpers
+        window.setProductCategoryFilter = function(category) {
+            state.filters.productCategory = category;
+            renderApp();
+        };
+
+        window.setProductSearch = function(val) {
+            state.filters.productSearch = val;
+            // Debounced rendering is bypassed here for quick client reactivity
+            let filteredProducts = state.products;
+            if (state.filters.productCategory !== 'All') {
+                filteredProducts = filteredProducts.filter(p => p.category === state.filters.productCategory);
+            }
+            if (val.trim() !== '') {
+                const s = val.toLowerCase();
+                filteredProducts = filteredProducts.filter(p => p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s) || p.id.toLowerCase().includes(s));
+            }
+            // Re-render only tbody values to prevent typing input lag focus resets
+            const tbody = document.querySelector('tbody');
+            if (tbody) {
+                tbody.innerHTML = filteredProducts.length === 0 ? `
+                    <tr>
+                        <td colspan="8" class="p-8 text-center text-slate-400 font-semibold">No warehouse catalog matched current parameters.</td>
+                    </tr>
+                ` : filteredProducts.map(p => {
+                    let badgeColor = 'bg-emerald-500/10 text-emerald-500';
+                    if (p.status === 'Low Stock') badgeColor = 'bg-amber-500/10 text-amber-500';
+                    else if (p.status === 'Out of Stock') badgeColor = 'bg-red-500/10 text-red-500';
+
+                    return `
+                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                            <td class="p-4 font-black text-slate-900 dark:text-white">${p.id}</td>
+                            <td class="p-4">
+                                <div>
+                                    <p class="font-extrabold text-slate-900 dark:text-white leading-normal">${p.name}</p>
+                                    <p class="text-[10px] text-slate-400">${p.sku}</p>
+                                </div>
+                            </td>
+                            <td class="p-4 font-semibold text-slate-500 dark:text-slate-400">${p.category}</td>
+                            <td class="p-4 font-bold text-indigo-500">${p.location}</td>
+                            <td class="p-4 font-bold">$${p.price.toFixed(2)}</td>
+                            <td class="p-4 text-center font-bold text-slate-900 dark:text-white">${p.stock.toLocaleString()}</td>
+                            <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}">${p.status}</span></td>
+                            <td class="p-4 text-right">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <button onclick="handleEditProduct('${p.id}')" class="w-7 h-7 bg-slate-100 hover:bg-orange-500 hover:text-white dark:bg-navy-900 dark:hover:bg-orange-500 rounded flex items-center justify-center transition">
+                                        <i class="fa-solid fa-pen-to-square text-[10px]"></i>
+                                    </button>
+                                    <button onclick="handleDeleteProduct('${p.id}')" class="w-7 h-7 bg-slate-100 hover:bg-red-600 hover:text-white dark:bg-navy-900 dark:hover:bg-red-600 rounded flex items-center justify-center transition">
+                                        <i class="fa-solid fa-trash text-[10px]"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        };
+
+        function triggerAddProductModal() {
+            const formHTML = `
+                <form id="add-product-form" onsubmit="handleAddProduct(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Product Name</label>
+                        <input type="text" name="pName" required placeholder="Lithium-Ion Active Pack" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">SKU Identification</label>
+                            <input type="text" name="pSku" required placeholder="LI-ION-99" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Stock Category</label>
+                            <select name="pCategory" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                                <option value="Mobiles">Mobiles</option>
+                                <option value="Laptops">Laptops</option>
+                                <option value="Tablets">Tablets</option>
+                                <option value="Headphones">Headphones</option>
+                                <option value="SmartWatches">SmartWatches</option>
+                                <option value="Accessories">Accessories</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Initial Stock</label>
+                            <input type="number" name="pStock" min="0" required placeholder="100" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Min Alert Limit</label>
+                            <input type="number" name="pMinStock" min="0" required placeholder="20" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Unit Price ($)</label>
+                            <input type="number" step="0.01" name="pPrice" min="0" required placeholder="14.99" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Aisle/Bay Grid Location</label>
+                        <input type="text" name="pLocation" required placeholder="Aisle 12, Bay C5" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                    <button type="submit" class="hidden" id="hidden-form-submit-btn">Submit</button>
+                </form>
+            `;
+
+            openModal('Register New SKU Catalog Entry', formHTML, () => {
+                const btn = document.getElementById('hidden-form-submit-btn');
+                if (btn) {
+                    const form = document.getElementById('add-product-form');
+                    if (form.reportValidity()) {
+                        form.dispatchEvent(new Event('submit'));
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+
+
+        // 8. Inventory Management Page Template
+        function renderInventoryManagementView() {
+            let filteredInventory = state.products;
+            if (state.filters.inventorySearch.trim() !== '') {
+                const s = state.filters.inventorySearch.toLowerCase();
+                filteredInventory = filteredInventory.filter(p => p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s) || p.location.toLowerCase().includes(s));
+            }
+
+            return `
+                <!-- Location Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400">Zone Alpha Terminal</span>
+                            <span class="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 rounded text-[9px] font-bold">Optimal Space</span>
+                        </div>
+                        <h4 class="text-2xl font-black">82% <span class="text-xs font-normal text-slate-500">Filled</span></h4>
+                        <p class="text-[10px] text-slate-400 mt-1">Primary warehouse storage space rack</p>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400">Zone Beta (Cold Hold)</span>
+                            <span class="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 rounded text-[9px] font-bold">Optimal Temp</span>
+                        </div>
+                        <h4 class="text-2xl font-black">45% <span class="text-xs font-normal text-slate-500">Filled</span></h4>
+                        <p class="text-[10px] text-slate-400 mt-1">Precision climatology compartment shelf</p>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400">Hazard Cargo Vaults</span>
+                            <span class="px-2 py-0.5 bg-red-500/10 text-red-500 rounded text-[9px] font-bold">Near Capacity</span>
+                        </div>
+                        <h4 class="text-2xl font-black">95% <span class="text-xs font-normal text-slate-500">Filled</span></h4>
+                        <p class="text-[10px] text-slate-400 mt-1">Shielded container hold infrastructure</p>
+                    </div>
+                </div>
+
+                <!-- Live Inventory Status Filter Bar -->
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm tracking-tight">Active Stock Footprint Level Indicators</h3>
+                    <div class="relative max-w-xs">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" oninput="setInventorySearch(this.value)" placeholder="Search location, SKU..." class="w-full pl-8 pr-4 py-1.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                    </div>
+                </div>
+
+                <!-- Stock Level Indicators Grid/Table -->
+                <div class="glass-panel rounded-2xl border border-slate-100 dark:border-navy-850 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-navy-900 text-slate-500 font-bold border-b border-slate-100 dark:border-navy-850">
+                                    <th class="p-4">Location</th>
+                                    <th class="p-4">SKU / Item</th>
+                                    <th class="p-4">Capacity Level Indicator</th>
+                                    <th class="p-4 text-center">Threshold Alert</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-tbody" class="divide-y divide-slate-100 dark:divide-navy-850">
+                                ${filteredInventory.map(p => {
+                                    const percent = Math.min(100, Math.round((p.stock / Math.max(1, p.minStock * 4)) * 100));
+                                    let barColor = 'bg-blue-500';
+                                    let alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500">Acceptable</span>';
+
+                                    if (p.status === 'Low Stock') {
+                                        barColor = 'bg-amber-500';
+                                        alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 animate-pulse">Low Threshold</span>';
+                                    } else if (p.status === 'Out of Stock') {
+                                        barColor = 'bg-red-500';
+                                        alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-500">DEPLETED</span>';
+                                    }
+
+                                    return `
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                                            <td class="p-4 font-extrabold text-indigo-500 text-xs">${p.location}</td>
+                                            <td class="p-4">
+                                                <div>
+                                                    <p class="font-extrabold">${p.name}</p>
+                                                    <p class="text-[10px] text-slate-400">${p.id} • SKU: ${p.sku}</p>
+                                                </div>
+                                            </td>
+                                            <td class="p-4">
+                                                <div class="space-y-1 max-w-xs">
+                                                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                                                        <span>${p.stock.toLocaleString()} Units</span>
+                                                        <span>${percent}%</span>
+                                                    </div>
+                                                    <div class="w-full bg-slate-100 dark:bg-navy-800 h-2 rounded-full overflow-hidden">
+                                                        <div class="${barColor} h-full transition-all duration-500" style="width: ${percent}%"></div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="p-4 text-center">${alertBadge}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.setInventorySearch = function(val) {
+            state.filters.inventorySearch = val;
+            let filteredInventory = state.products;
+            if (val.trim() !== '') {
+                const s = val.toLowerCase();
+                filteredInventory = filteredInventory.filter(p => p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s) || p.location.toLowerCase().includes(s));
+            }
+
+            const tbody = document.getElementById('inventory-tbody');
+            if (tbody) {
+                tbody.innerHTML = filteredInventory.map(p => {
+                    const percent = Math.min(100, Math.round((p.stock / Math.max(1, p.minStock * 4)) * 100));
+                    let barColor = 'bg-blue-500';
+                    let alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500">Acceptable</span>';
+
+                    if (p.status === 'Low Stock') {
+                        barColor = 'bg-amber-500';
+                        alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 animate-pulse">Low Threshold</span>';
+                    } else if (p.status === 'Out of Stock') {
+                        barColor = 'bg-red-500';
+                        alertBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-500">DEPLETED</span>';
+                    }
+
+                    return `
+                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                            <td class="p-4 font-extrabold text-indigo-500 text-xs">${p.location}</td>
+                            <td class="p-4">
+                                <div>
+                                    <p class="font-extrabold">${p.name}</p>
+                                    <p class="text-[10px] text-slate-400">${p.id} • SKU: ${p.sku}</p>
+                                </div>
+                            </td>
+                            <td class="p-4">
+                                <div class="space-y-1 max-w-xs">
+                                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                                        <span>${p.stock.toLocaleString()} Units</span>
+                                        <span>${percent}%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-100 dark:bg-navy-800 h-2 rounded-full overflow-hidden">
+                                        <div class="${barColor} h-full transition-all duration-500" style="width: ${percent}%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="p-4 text-center">${alertBadge}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        };
+
+
+        // 9. Orders Page Template
+        function renderOrdersView() {
+            let filteredOrders = state.orders;
+            if (state.filters.orderSearch.trim() !== '') {
+                const s = state.filters.orderSearch.toLowerCase();
+                filteredOrders = filteredOrders.filter(o => o.customer.toLowerCase().includes(s) || o.id.toLowerCase().includes(s) || o.tracking.toLowerCase().includes(s));
+            }
+
+            return `
+                <!-- Tracking Stats cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Outbound Pending</span>
+                        <p class="text-2xl font-black mt-2">1</p>
+                        <span class="text-[10px] text-slate-400">Preparing packing configurations</span>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Under Processing</span>
+                        <p class="text-2xl font-black mt-2">1</p>
+                        <span class="text-[10px] text-amber-500">Verifying loading zone weights</span>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Dispatched Cargo</span>
+                        <p class="text-2xl font-black mt-2">2</p>
+                        <span class="text-[10px] text-blue-500">In transit via standard freight</span>
+                    </div>
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-100 dark:border-navy-850">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Delivered Invoices</span>
+                        <p class="text-2xl font-black mt-2">2</p>
+                        <span class="text-[10px] text-emerald-500">Delivered within parameters</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm tracking-tight">Active Freight Log Desk</h3>
+                    <div class="relative max-w-xs">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" oninput="setOrderSearch(this.value)" placeholder="Search order, customer..." class="w-full pl-8 pr-4 py-1.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none transition">
+                    </div>
+                </div>
+
+                <!-- Orders Registry Grid Table -->
+                <div class="glass-panel rounded-2xl border border-slate-100 dark:border-navy-850 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-navy-900 text-slate-500 font-bold border-b border-slate-100 dark:border-navy-850">
+                                    <th class="p-4">Invoice ID</th>
+                                    <th class="p-4">Customer Entity</th>
+                                    <th class="p-4">Fulfillment Date</th>
+                                    <th class="p-4 text-center">Weight Metrics (Items)</th>
+                                    <th class="p-4">Freight Tracking SKU</th>
+                                    <th class="p-4 text-right">Status Flag</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-tbody" class="divide-y divide-slate-100 dark:divide-navy-850">
+                                ${filteredOrders.map(o => {
+                                    let statusColor = 'bg-yellow-500/10 text-yellow-500';
+                                    if (o.status === 'Delivered') statusColor = 'bg-emerald-500/10 text-emerald-500';
+                                    else if (o.status === 'Dispatched') statusColor = 'bg-blue-500/10 text-blue-500';
+
+                                    return `
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                                            <td class="p-4 font-black text-orange-500">${o.id}</td>
+                                            <td class="p-4 font-extrabold text-slate-900 dark:text-white">${o.customer}</td>
+                                            <td class="p-4 font-semibold text-slate-500">${o.date}</td>
+                                            <td class="p-4 text-center font-bold text-slate-900 dark:text-white">${o.itemsCount} pallets</td>
+                                            <td class="p-4 font-mono font-bold text-indigo-500">${o.tracking}</td>
+                                            <td class="p-4 text-right"><span class="px-2.5 py-1 rounded-full text-[10px] font-black ${statusColor}">${o.status}</span></td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.setOrderSearch = function(val) {
+            state.filters.orderSearch = val;
+            let filteredOrders = state.orders;
+            if (val.trim() !== '') {
+                const s = val.toLowerCase();
+                filteredOrders = filteredOrders.filter(o => o.customer.toLowerCase().includes(s) || o.id.toLowerCase().includes(s) || o.tracking.toLowerCase().includes(s));
+            }
+
+            const tbody = document.getElementById('orders-tbody');
+            if (tbody) {
+                tbody.innerHTML = filteredOrders.map(o => {
+                    let statusColor = 'bg-yellow-500/10 text-yellow-500';
+                    if (o.status === 'Delivered') statusColor = 'bg-emerald-500/10 text-emerald-500';
+                    else if (o.status === 'Dispatched') statusColor = 'bg-blue-500/10 text-blue-500';
+
+                    return `
+                        <tr class="hover:bg-slate-50/50 dark:hover:bg-navy-900/50">
+                            <td class="p-4 font-black text-orange-500">${o.id}</td>
+                            <td class="p-4 font-extrabold text-slate-900 dark:text-white">${o.customer}</td>
+                            <td class="p-4 font-semibold text-slate-500">${o.date}</td>
+                            <td class="p-4 text-center font-bold text-slate-900 dark:text-white">${o.itemsCount} pallets</td>
+                            <td class="p-4 font-mono font-bold text-indigo-500">${o.tracking}</td>
+                            <td class="p-4 text-right"><span class="px-2.5 py-1 rounded-full text-[10px] font-black ${statusColor}">${o.status}</span></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        };
+
+
+        // 10. Reports Page Template (Features responsive metrics + stock dynamic telemetry chart views)
+        function renderReportsView() {
+            return `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Dynamic inventory graph reporting wrapper -->
+                    <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-sm tracking-tight">Active Stock Turnover Vectors</h3>
+                            <span class="text-xs text-slate-400 font-semibold">Updated 1m ago</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="reports-stock-movement-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Category Allocation Chart -->
+                    <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-sm tracking-tight">Category Volume Breakdown</h3>
+                            <span class="text-xs text-slate-400 font-semibold">Live Metrics</span>
+                        </div>
+                        <div class="h-64 flex justify-center">
+                            <canvas id="reports-pie-chart" class="max-w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Summary table report -->
+                <div class="space-y-3">
+                    <h3 class="font-bold text-sm tracking-tight">Monthly Performance Records Summary</h3>
+                    <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 grid grid-cols-2 sm:grid-cols-4 gap-6">
+                        <div class="space-y-1">
+                            <span class="text-[10px] text-slate-400 uppercase tracking-widest block font-bold">Total Space Filled</span>
+                            <p class="text-2xl font-black">74.2%</p>
+                            <span class="text-xs text-emerald-500"><i class="fa-solid fa-arrow-trend-down"></i> -2.4% (Optimized Shelf Allocation)</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-[10px] text-slate-400 uppercase tracking-widest block font-bold">Inbound Freight Turnout</span>
+                            <p class="text-2xl font-black">12,410 <span class="text-xs font-normal text-slate-500">pallets</span></p>
+                            <span class="text-xs text-emerald-500"><i class="fa-solid fa-arrow-trend-up"></i> +15.2% Growth</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-[10px] text-slate-400 uppercase tracking-widest block font-bold">Average Fulfillment Speed</span>
+                            <p class="text-2xl font-black">18.4 <span class="text-xs font-normal text-slate-500">mins</span></p>
+                            <span class="text-xs text-emerald-500"><i class="fa-solid fa-circle-check"></i> Within SLA Bounds</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-[10px] text-slate-400 uppercase tracking-widest block font-bold">Inventory Accuracy Index</span>
+                            <p class="text-2xl font-black">99.98%</p>
+                            <span class="text-xs text-blue-500"><i class="fa-solid fa-shield-halved"></i> Audited (Standard Target Reached)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 11. Settings Page Template
+        function renderSettingsView() {
+            return `
+                <div class="max-w-4xl mx-auto space-y-6">
+                    <!-- Profile metadata block -->
+                    <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                        <div class="flex items-center gap-4 border-b border-slate-100 dark:border-navy-850 pb-4">
+                            <div class="w-16 h-16 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-extrabold text-2xl shadow-lg">
+                                ${state.currentUser?.name.split(' ').map(n=>n[0]).join('')}
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-slate-900 dark:text-white text-base">${state.currentUser?.name}</h3>
+                                <p class="text-xs text-slate-400 uppercase tracking-widest font-bold">${state.currentUser?.role} Status Authorized</p>
+                            </div>
+                        </div>
+
+                        <form onsubmit="event.preventDefault(); showToast('Account Settings Modified.', 'success')" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Associate Signature</label>
+                                <input type="text" value="${state.currentUser?.name}" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Operational Email Network</label>
+                                <input type="email" value="${state.currentUser?.email || 'ops@vulture.com'}" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Temporary Password Change</label>
+                                <input type="password" placeholder="New Account Access Token" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Re-Verify Access Token</label>
+                                <input type="password" placeholder="Confirm Access Token" class="w-full px-3 py-2 bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 rounded-lg text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                            </div>
+                            <div class="sm:col-span-2 text-right">
+                                <button type="submit" class="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg text-xs transition shadow-md">Save Profile Settings</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Layout settings parameters -->
+                    <div class="glass-panel p-6 rounded-2xl border border-slate-100 dark:border-navy-850 space-y-4">
+                        <h4 class="font-extrabold text-sm tracking-tight">WMS Interface Customization</h4>
+                        
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-navy-850 pb-3">
+                            <div>
+                                <p class="text-xs font-bold">WMS Dark Mode Interface</p>
+                                <p class="text-[10px] text-slate-400">Reduce operator strain during dark night-shift duties</p>
+                            </div>
+                            <button onclick="toggleTheme()" class="w-12 h-6 bg-slate-200 dark:bg-orange-500 rounded-full flex items-center p-1 transition-colors relative">
+                                <span class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform ${state.theme === 'dark' ? 'translate-x-6' : ''}"></span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-navy-850 pb-3">
+                            <div>
+                                <p class="text-xs font-bold">Real-time Telemetry Push Alerts</p>
+                                <p class="text-[10px] text-slate-400">Deploy alerts immediately to system drawer upon depleted stocking</p>
+                            </div>
+                            <button onclick="showToast('Telemetry warning toggle updated.', 'info')" class="w-12 h-6 bg-orange-500 rounded-full flex items-center p-1 relative">
+                                <span class="w-4 h-4 bg-white rounded-full shadow-md transform translate-x-6"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- THEME SWAPPING HANDLER ---
+        window.toggleTheme = function() {
+            state.theme = state.theme === 'light' ? 'dark' : 'light';
+            renderApp();
+            showToast(`Theme changed to ${state.theme.toUpperCase()}`, 'info');
+        };
+
+        // --- RESPONSIVE DRAWER MANAGER ---
+        window.toggleMobileSidebar = function() {
+            const drawer = document.getElementById('sidebar-drawer');
+            if (drawer) {
+                drawer.classList.toggle('-translate-x-full');
+            }
+        };
+
+
+        // --- CHART GENERATION LIFE-CYCLES ---
+        function initCharts(view) {
+            // Give layout DOM time to settle
+            setTimeout(() => {
+                if (view === 'admin-dashboard') {
+                    const ctx = document.getElementById('admin-telemetry-chart')?.getContext('2d');
+                    if (!ctx) return;
+
+                    // Destroy existing chart instance to prevent duplicates/bugs
+                    if (window.adminChartInstance) {
+                        window.adminChartInstance.destroy();
+                    }
+
+                    const isDark = state.theme === 'dark';
+                    const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)';
+                    const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+                    window.adminChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
+                            datasets: [
+                                {
+                                    label: 'Inbound Inbound (Pallets)',
+                                    data: [420, 810, 1100, 750, 950, 1340, 1420],
+                                    borderColor: '#f97316',
+                                    backgroundColor: 'rgba(249, 115, 22, 0.05)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    borderWidth: 3
+                                },
+                                {
+                                    label: 'Outbound Inbound (Pallets)',
+                                    data: [500, 620, 1400, 920, 800, 1100, 1150],
+                                    borderColor: '#3b82f6',
+                                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    borderWidth: 3
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    labels: { color: labelColor, font: { family: 'Plus Jakarta Sans', size: 10, weight: 'bold' } }
+                                }
+                            },
+                            scales: {
+                                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { grid: { color: gridColor }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+                } else if (view === 'reports') {
+                    // Report Area Stock Movement Flowrate
+                    const ctxLine = document.getElementById('reports-stock-movement-chart')?.getContext('2d');
+                    const ctxPie = document.getElementById('reports-pie-chart')?.getContext('2d');
+
+                    if (ctxLine) {
+                        if (window.reportsLineInstance) window.reportsLineInstance.destroy();
+
+                        const isDark = state.theme === 'dark';
+                        const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)';
+                        const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+                        window.reportsLineInstance = new Chart(ctxLine, {
+                            type: 'bar',
+                            data: {
+                                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                                datasets: [{
+                                    label: 'Warehouse Inventory Turnover Index',
+                                    data: [4.2, 4.5, 4.8, 5.1, 5.0, 5.4],
+                                    backgroundColor: '#f97316',
+                                    borderRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: { labels: { color: labelColor } }
+                                },
+                                scales: {
+                                    x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                                    y: { grid: { color: gridColor }, ticks: { color: labelColor } }
+                                }
+                            }
+                        });
+                    }
+
+                    if (ctxPie) {
+                        if (window.reportsPieInstance) window.reportsPieInstance.destroy();
+
+                        // Dynamic Category distribution counting
+                        const catCounts = {};
+                        state.products.forEach(p => {
+                            catCounts[p.category] = (catCounts[p.category] || 0) + p.stock;
+                        });
+
+                        const labels = Object.keys(catCounts);
+                        const data = Object.values(catCounts);
+
+                        const isDark = state.theme === 'dark';
+                        const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+                        window.reportsPieInstance = new Chart(ctxPie, {
+                            type: 'doughnut',
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    data: data,
+                                    backgroundColor: ['#f97316', '#3b82f6', '#10b981', '#a78bfa', '#ec4899', '#f59e0b'],
+                                    borderWidth: 0
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        position: 'right',
+                                        labels: { color: labelColor, font: { family: 'Plus Jakarta Sans', size: 10 } }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            }, 100);
+        }
+
+        // --- INITIAL BOOT SEQUENCE ---
+        (async function boot() {
+            const token = localStorage.getItem('vulture_token');
+            if (token) {
+                try {
+                    const user = await apiFetch('/api/auth/me');
+                    state.currentUser = user;
+                    await syncBackendData();
+                    state.currentView = user.role === 'admin' ? 'admin-dashboard' : 'user-dashboard';
+                } catch (e) {
+                    console.error("Session restoration failed:", e);
+                    localStorage.removeItem('vulture_token');
+                    state.currentUser = null;
+                    state.currentView = 'landing';
+                }
+            } else {
+                state.currentView = 'landing';
+            }
+            renderApp();
+            if (['reports', 'admin-dashboard'].includes(state.currentView)) {
+                initCharts(state.currentView);
+            }
+        })();
+    </script>
+</body>
+</html>
