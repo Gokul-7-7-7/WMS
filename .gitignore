@@ -6,12 +6,10 @@ __pycache__/
 # Virtual environment
 wms_env/
 .env
+vulture_wms.db
 
 # Packages
 *.egg-info/
-
-# Docker
-Dockerfile
 
 # IDEs
 .idea/
