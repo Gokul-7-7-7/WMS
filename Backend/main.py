@@ -606,8 +606,12 @@ def clear_all_notifications(db: Session = Depends(get_db), current_user: DBUser 
     db.commit()
     return {"status": "success", "message": "All notifications cleared"}
 
-# --- STATIC FILES / FRONTEND SERVING ---
-@app.get("/")
+# --- HEALTH CHECK & STATIC FILES / FRONTEND SERVING ---
+@app.api_route("/health", methods=["GET", "HEAD"])
+def health_check():
+    return {"status": "ok"}
+
+@app.api_route("/", methods=["GET", "HEAD"])
 def read_root():
     frontend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Frontend"))
     index_path = os.path.join(frontend_dir, "index.html")
